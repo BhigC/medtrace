@@ -1,0 +1,24 @@
+{
+  "name": "medtrace",
+  "version": "1.0.0",
+  "author": "Collins Olukoju",
+  "private": true,
+  "description": "MedTrace — FDA 21 CFR Part 11 & IEC 62304 Compliance Engine for Jira & Confluence (Atlassian Forge)",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@forge/api": "^5.0.0",
+    "@forge/react": "^11.0.0",
+    "@forge/resolver": "^1.6.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/cli": "^16.1.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^18.3.0",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  }
+}
