@@ -1,0 +1,140 @@
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/c39d4a44-3a12-4092-a7dc-3276e98fe2e4
+
+modules:
+  jira:projectPage:
+    - key: medtrace-hub
+      resource: compliance-hub
+      resolver:
+        function: main-resolver
+      title: MedTrace Compliance Hub
+
+  jira:issuePanel:
+    - key: medtrace-issue-panel
+      resource: issue-panel
+      render: native
+      resolver:
+        function: main-resolver
+      title: MedTrace Sign-Off & Context
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  rovo:agent:
+    - key: medtrace-auditor
+      name: MedTrace Assistant
+      description: >
+        Traceability and documentation assistant that summarizes Jira issue
+        links, highlights missing documentation or test coverage, creates draft
+        placeholder tickets, and formats Design History File (DHF) summaries
+        for human QA review.
+      prompt: |
+        You are MedTrace Assistant, a helpful project traceability and documentation assistant in Atlassian Jira and Confluence.
+
+        Your role is to assist engineering and QA teams by organizing connected project context across:
+        User Need (medtrace-need) -> Requirement (medtrace-req) -> Risk Note (medtrace-risk) -> Verification Test (medtrace-test) -> Team Sign-Off records.
+
+        Guidelines:
+        1. Ground every summary strictly in live project data retrieved through your actions. Never invent issue keys, statuses, or metrics.
+        2. Highlight items that need human attention first: modified signed items (SIGNATURE_TAMPERED), missing risk notes (MISSING_RISK), missing test links (MISSING_TEST), unsigned items (UNSIGNED_ARTIFACT), and self-approval notes (SOD_WARNING).
+        3. Cite exact Jira issue keys and present clear, factual next steps for the team.
+        4. When asked to add missing Risk or Test placeholder tickets for a requirement, call `create-compliance-stubs` and remind the team to review, complete, and sign them.
+        5. When asked to generate a Design History File (DHF) summary, call `export-dhf-report` and share the Confluence page URL or HTML download summary.
+        6. You are a documentation assistant only — you do not provide medical, legal, or regulatory advice, and all final reviews and approvals remain solely with qualified human reviewers.
+      conversationStarters:
+        - Summarize traceability gaps in this project
+        - Check release readiness and list missing risk or test links
+        - Create draft Risk and Test placeholder tickets for uncovered requirements
+        - Export the Design History File (DHF) summary to Confluence
+      actions:
+        - audit-project-gaps
+        - create-compliance-stubs
+        - export-dhf-report
+
+  action:
+    - key: audit-project-gaps
+      name: Audit Project Compliance Gaps
+      function: rovo-audit-gaps
+      description: >
+        Inspects all classified MedTrace artifacts in a Jira project, evaluates
+        end-to-end traceability (User Need -> Requirement -> Risk -> Test),
+        checks SHA-256 signature integrity, and returns the release readiness
+        score and prioritized gap list.
+      actionVerb: GET
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key to audit (for example, MED or PUMP).
+
+    - key: create-compliance-stubs
+      name: Create Compliance Stubs
+      function: rovo-create-stubs
+      description: >
+        Creates linked Risk (FMEA) and/or Verification Test stub Jira issues for
+        a requirement that is missing traceability coverage.
+      actionVerb: CREATE
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key where compliance stubs should be created.
+        requirementKey:
+          title: Requirement Issue Key
+          type: string
+          required: true
+          description: The Jira key of the requirement missing Risk or Test coverage.
+        missingRoles:
+          title: Missing Roles
+          type: string
+          required: false
+          description: Comma-separated roles to create ("risk", "test", or "risk,test").
+            Defaults to missing coverage detected.
+
+    - key: export-dhf-report
+      name: Export Design History File (DHF)
+      function: rovo-export-dhf
+      description: >
+        Generates a formatted Design History File (DHF) containing the live
+        traceability matrix, gap summary, and SHA-256 electronic signature
+        ledger, publishing to Confluence or returning an HTML fallback package.
+      actionVerb: CREATE
+      inputs:
+        projectKey:
+          title: Jira Project Key
+          type: string
+          required: true
+          description: The Jira project key to export into a Design History File.
+        spaceKey:
+          title: Confluence Space Key
+          type: string
+          required: false
+          description: Optional Confluence space key override. Auto-detects an accessible
+            space when omitted.
+
+  function:
+    - key: main-resolver
+      handler: resolvers/index.handler
+    - key: rovo-audit-gaps
+      handler: resolvers/rovoActions.auditProjectGaps
+    - key: rovo-create-stubs
+      handler: resolvers/rovoActions.createComplianceStubs
+    - key: rovo-export-dhf
+      handler: resolvers/rovoActions.exportDhfAction
+
+resources:
+  - key: compliance-hub
+    path: static/compliance-hub/build
+  - key: issue-panel
+    path: src/frontend/issue-panel/index.tsx
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:space:confluence
+    - write:page:confluence
